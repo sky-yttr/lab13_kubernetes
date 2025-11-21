@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-deployment
+  namespace: notes-app
+  labels:
+    app: notes
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notes
+  template:
+    metadata:
+      labels:
+        app: notes
+    spec:
+      containers:
+      # Container 1: Main application
+      - name: notes-app
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+        env:
+        # Inject ConfigMap values as environment variables
+        - name: APP_TITLE
+          valueFrom:
+            configMapKeyRef:
+              name: notes-config
+              key: APP_TITLE
+        - name: APP_ENV
+          valueFrom:
+            configMapKeyRef:
+              name: notes-config
+              key: APP_ENV
+        # Inject Secret value as environment variable
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secret
+              key: DB_PASSWORD
+        volumeMounts:
+        - name: notes-storage
+          mountPath: /var/notes
+      
+      # Container 2: Monitoring container
+      - name: container2
+        image: busybox
+        command: ["/bin/sh"]
+        args:
+          - -c
+          - |
+            while true; do
+              echo "===== Listing files:"
+              ls -lh /var/notes
+              echo ""
+              sleep 10
+            done
+        volumeMounts:
+        - name: notes-storage
+          mountPath: /var/notes
+      
+      volumes:
+      - name: notes-storage
+        persistentVolumeClaim:
+          claimName: notes-pvc
